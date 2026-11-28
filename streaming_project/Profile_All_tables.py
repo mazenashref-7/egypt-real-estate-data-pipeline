@@ -156,7 +156,10 @@ def _profile_postgres(spark):
     from silver_cleaners._common import postgres_connection
 
     db_url, db_properties = postgres_connection()
-    report_file = os.getenv("PROFILE_REPORT_FILE", "/app/profiling_report.txt")
+    report_file = os.getenv(
+        "PROFILE_REPORT_FILE", "/app/logs/profiling_report.txt"
+    )
+    os.makedirs(os.path.dirname(report_file) or ".", exist_ok=True)
     with open(report_file, "w", encoding="utf-8") as report:
         with redirect_stdout(report):
             for table_name in POSTGRES_TABLES:

@@ -147,15 +147,13 @@ services:
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./:/app
-      - ../Scripts:/app/Scripts:ro
+      - ./Scripts:/app/Scripts:ro
       - ../data/raw:/app/data/raw:ro
       - ./dbt_project:/opt/dbt
-      - airflow_metadata:/opt/airflow/metadata
       - airflow_logs:/opt/airflow/logs
 
 volumes:
   pgdata:
   kafkadata:
   airflowdb:
-  airflow_metadata:
   airflow_logs:
