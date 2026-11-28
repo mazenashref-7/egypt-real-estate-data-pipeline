@@ -1,8 +1,8 @@
 import csv
 from pyspark.sql import SparkSession, functions as F
+from silver_cleaners._common import postgres_connection
 
-URL = "jdbc:postgresql://postgres:5432/realestate"   
-USER, PWD = "postgres", "postgres"
+URL, DB_PROPERTIES = postgres_connection()
 
 spark = (SparkSession.builder
          .appName("listings_stream")
@@ -22,8 +22,8 @@ def run_sql(sql):
     loader = jvm.Thread.currentThread().getContextClassLoader()
     driver = loader.loadClass("org.postgresql.Driver").newInstance()
     props = jvm.java.util.Properties()
-    props.setProperty("user", USER)
-    props.setProperty("password", PWD)
+    props.setProperty("user", DB_PROPERTIES["user"])
+    props.setProperty("password", DB_PROPERTIES["password"])
     conn = driver.connect(URL, props)
     try:
         st = conn.createStatement()
@@ -60,14 +60,22 @@ def write_batch(df, batch_id):
     (df.withColumn("_ingested_at", F.current_timestamp())
        .write.format("jdbc")
        .option("url", URL).option("dbtable", "bronze.stg_listings")
-       .option("user", USER).option("password", PWD)
+       .option("user", DB_PROPERTIES["user"])
+       .option("password", DB_PROPERTIES["password"])
        .option("driver", "org.postgresql.Driver")
        .mode("overwrite").save())
+    update_columns = [
+        f'"{column}" = EXCLUDED."{column}"'
+        for column in cols
+        if column != "listing_id"
+    ]
+    update_columns.append('"_ingested_at" = EXCLUDED."_ingested_at"')
     run_sql(f'''
         INSERT INTO bronze.raw_listings_stream ({col_list}, "_ingested_at")
         SELECT DISTINCT ON ("listing_id") {col_list}, "_ingested_at"
         FROM bronze.stg_listings
-        ON CONFLICT ("listing_id") DO NOTHING
+        ON CONFLICT ("listing_id") DO UPDATE
+        SET {", ".join(update_columns)}
     ''')
 
 query = (parsed.writeStream

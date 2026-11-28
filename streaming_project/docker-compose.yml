@@ -42,10 +42,15 @@ services:
       kafka-init:
         condition: service_completed_successfully
       postgres:
-        condition: service_started
+        condition: service_healthy
     restart: on-failure
     environment:
       PYTHONPATH: /opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
+      PG_HOST: ${PG_HOST:-postgres}
+      PG_PORT: ${PG_PORT:-5432}
+      PG_DB: ${PG_DB:-realestate}
+      PG_USER: ${PG_USER:-postgres}
+      PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in the local .env file}
     volumes:
       - ./:/app
       - ./ivy:/tmp/ivy
@@ -54,14 +59,19 @@ services:
     image: postgres:16
     container_name: postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: realestate
+      POSTGRES_USER: ${PG_USER:-postgres}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in the local .env file}
+      POSTGRES_DB: ${PG_DB:-realestate}
     ports:
       - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   producer:
     image: python:3.11-slim
@@ -88,6 +98,12 @@ services:
     entrypoint: ["sleep", "infinity"]
     depends_on:
       - postgres
+    environment:
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_DB: realestate
+      PG_USER: ${PG_USER:-postgres}
+      PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in the local .env file}
     volumes:
       - ./dbt_project:/usr/app
       - ./dbt_project/profiles:/root/.dbt
@@ -97,25 +113,34 @@ services:
     container_name: airflow-db
     environment:
       POSTGRES_USER: airflow
-      POSTGRES_PASSWORD: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in the local .env file}
       POSTGRES_DB: airflow
     volumes:
       - airflowdb:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   airflow:
     build: ./airflow
     container_name: airflow
     command: standalone
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      airflow-db:
+        condition: service_healthy
     environment:
       PG_HOST: postgres
       PG_PORT: 5432
       PG_DB: realestate
-      PG_USER: postgres
-      PG_PASSWORD: postgres
+      PG_USER: ${PG_USER:-postgres}
+      PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in the local .env file}
+      PROFILE_MODE: postgres
       AIRFLOW__CORE__EXECUTOR: SequentialExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/metadata/airflow.db
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in the local .env file}@airflow-db:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
     ports:
       - "8081:8080"

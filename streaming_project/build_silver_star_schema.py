@@ -3,18 +3,14 @@ from pyspark.sql.functions import (
     col, lit, md5, concat_ws, coalesce, lower, trim, row_number,
     split, explode, regexp_replace, to_timestamp, current_timestamp,date_format
 )
+from silver_cleaners._common import postgres_connection
 
 spark = SparkSession.builder \
     .appName("07_BuildSilverStarSchema") \
     .config("spark.jars.packages", "org.postgresql:postgresql:42.7.3") \
     .getOrCreate()
 
-db_url = "jdbc:postgresql://postgres:5432/realestate"
-db_properties = {
-    "user": "postgres",
-    "password": "postgres",
-    "driver": "org.postgresql.Driver"
-}
+db_url, db_properties = postgres_connection()
 
 
 def read(table, source):

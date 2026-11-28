@@ -4,18 +4,14 @@ from pyspark.sql.functions import (
     regexp_replace, when, coalesce, to_timestamp, date_format
 )
 from pyspark.sql.types import DoubleType, IntegerType, BooleanType, StringType
+from _common import postgres_connection
 
 spark = SparkSession.builder \
     .appName("02_CleanPropertyFinder") \
     .config("spark.jars.packages", "org.postgresql:postgresql:42.7.3") \
     .getOrCreate()
 
-db_url = "jdbc:postgresql://postgres:5432/realestate"
-db_properties = {
-    "user": "postgres",
-    "password": "postgres",
-    "driver": "org.postgresql.Driver"
-}
+db_url, db_properties = postgres_connection()
 
 SKIP_INITCAP = [
     "url", "link", "image", "video", "description", "email",

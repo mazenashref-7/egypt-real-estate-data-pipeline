@@ -5,8 +5,8 @@
       type: postgres
       host: postgres
       port: 5432
-      user: postgres
-      password: postgres
+      user: "{{ env_var('PG_USER', 'postgres') }}"
+      password: "{{ env_var('PG_PASSWORD') }}"
       dbname: realestate
       schema: gold
       threads: 4

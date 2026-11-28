@@ -1,4 +1,5 @@
 from datetime import timedelta
+import os
 from pathlib import Path
 
 import pendulum
@@ -47,11 +48,11 @@ def apply_silver_constraints():
     sql_path = PROJECT_DIR / "constraints.sql"
     sql = sql_path.read_text(encoding="utf-8")
     with psycopg2.connect(
-        host="postgres",
-        port=5432,
-        dbname="realestate",
-        user="postgres",
-        password="postgres",
+        host=os.getenv("PG_HOST", "postgres"),
+        port=int(os.getenv("PG_PORT", "5432")),
+        dbname=os.getenv("PG_DB", "realestate"),
+        user=os.getenv("PG_USER", "postgres"),
+        password=os.environ["PG_PASSWORD"],
     ) as connection:
         with connection.cursor() as cursor:
             cursor.execute(sql)
@@ -61,11 +62,11 @@ def prepare_silver_rebuild():
     sql_path = PROJECT_DIR / "prepare_silver_rebuild.sql"
     sql = sql_path.read_text(encoding="utf-8")
     with psycopg2.connect(
-        host="postgres",
-        port=5432,
-        dbname="realestate",
-        user="postgres",
-        password="postgres",
+        host=os.getenv("PG_HOST", "postgres"),
+        port=int(os.getenv("PG_PORT", "5432")),
+        dbname=os.getenv("PG_DB", "realestate"),
+        user=os.getenv("PG_USER", "postgres"),
+        password=os.environ["PG_PASSWORD"],
     ) as connection:
         with connection.cursor() as cursor:
             cursor.execute(sql)

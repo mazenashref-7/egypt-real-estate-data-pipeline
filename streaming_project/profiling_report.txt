@@ -1,6 +1,6 @@
 
 ============================================================
- Comprehensive Profiling for Table: bronze.raw_egypt_inflation_monthly_2021_2026 
+Comprehensive Profiling for Table: bronze.raw_egypt_inflation_monthly_2021_2026
 ============================================================
 Total Rows: 69
 Total Columns: 5
@@ -15,7 +15,7 @@ root
  |-- core_annual_pct: double (nullable = true)
 
 
---- Missing Values (Nulls / NaNs) ---
+--- Missing Values ---
 -RECORD 0------------------
  year_month          | 0   
  urban_annual_pct    | 0   
@@ -33,7 +33,7 @@ root
  core_annual_pct     | 64  
 
 
---- Comprehensive Summary Statistics ---
+--- Summary Statistics ---
 +-------+----------+------------------+------------------+-------------------+------------------+
 |summary|year_month|  urban_annual_pct|     urban_mom_pct|national_annual_pct|   core_annual_pct|
 +-------+----------+------------------+------------------+-------------------+------------------+
@@ -49,7 +49,7 @@ root
 
 
 ============================================================
- Comprehensive Profiling for Table: bronze.raw_egypt_locations 
+Comprehensive Profiling for Table: bronze.raw_egypt_locations
 ============================================================
 Total Rows: 151
 Total Columns: 7
@@ -66,7 +66,7 @@ root
  |-- governorate_en: string (nullable = true)
 
 
---- Missing Values (Nulls / NaNs) ---
+--- Missing Values ---
 -RECORD 0---------------
  city_id          | 0   
  city_ar          | 0   
@@ -88,7 +88,7 @@ root
  governorate_en   | 27  
 
 
---- Comprehensive Summary Statistics ---
+--- Summary Statistics ---
 +-------+------------------+--------------+---------------+----------------+-----------------+--------------+--------------+
 |summary|           city_id|       city_ar|        city_en|governorate_code|   governorate_id|governorate_ar|governorate_en|
 +-------+------------------+--------------+---------------+----------------+-----------------+--------------+--------------+
@@ -104,7 +104,7 @@ root
 
 
 ============================================================
- Comprehensive Profiling for Table: bronze.raw_egypt_real_estate_listings 
+Comprehensive Profiling for Table: bronze.raw_egypt_real_estate_listings
 ============================================================
 Total Rows: 19924
 Total Columns: 11
@@ -125,7 +125,7 @@ root
  |-- down_payment: string (nullable = true)
 
 
---- Missing Values (Nulls / NaNs) ---
+--- Missing Values ---
 -RECORD 0---------------
      url        | 0     
  price          | 539   
@@ -155,7 +155,7 @@ root
  down_payment   | 2030  
 
 
---- Comprehensive Summary Statistics ---
+--- Summary Statistics ---
 +-------+--------------------+---------+--------------------+--------------------+---------+-------------------+------------------+-----------------+--------------+--------------+------------+
 |summary|                 url|    price|         description|            location|     type|               size|          bedrooms|        bathrooms|available_from|payment_method|down_payment|
 +-------+--------------------+---------+--------------------+--------------------+---------+-------------------+------------------+-----------------+--------------+--------------+------------+
@@ -171,7 +171,7 @@ root
 
 
 ============================================================
- Comprehensive Profiling for Table: bronze.raw_listings_stream 
+Comprehensive Profiling for Table: bronze.raw_listings_stream
 ============================================================
 Total Rows: 1000000
 Total Columns: 54
@@ -235,7 +235,7 @@ root
  |-- _ingested_at: timestamp (nullable = true)
 
 
---- Missing Values (Nulls / NaNs) ---
+--- Missing Values ---
 -RECORD 0----------------------
  listing_id          | 0       
  internal_id         | 0       
@@ -351,7 +351,7 @@ root
  _ingested_at        | 5085    
 
 
---- Comprehensive Summary Statistics ---
+--- Summary Statistics ---
 +-------+--------------+-----------------+-----------+------------+--------------------+-------------+-------------+------------------+--------------------+--------------------+------------+--------------+--------------------+----------+--------------+--------+------------+------------------+------------------+-----------------+-----------------+------------------+---------+---------------+-------------+----------+-----------+-----------+-------------------+------------------+------------+-----------+-----------------+------------+--------------------+----------+----+--------------------+--------------------+--------------+--------+------------+--------------------+--------------+--------------------+---------+--------------------+----------------+--------------------+--------------------+--------------------+----------------+--------------------+
 |summary|    listing_id|      internal_id|   category|listing_type|          detail_url|property_type|offering_type| completion_status|               title|           price_egp|price_period|price_currency|       location_full|      city|          town|district| subdistrict|               lat|               lon|         bedrooms|        bathrooms|        area_value|area_unit|      furnished|listing_level|is_premium|is_verified|is_featured|is_new_construction|is_direct_from_dev|is_exclusive|listed_date|     images_count|has_view_360|           video_url| reference|rera|         description|           amenities|payment_method|agent_id|  agent_name|         agent_email|agent_is_super|     agent_languages|broker_id|         broker_name|    broker_email|        broker_phone|       contact_phone|    contact_whatsapp|   contact_email|          scraped_at|
 +-------+--------------+-----------------+-----------+------------+--------------------+-------------+-------------+------------------+--------------------+--------------------+------------+--------------+--------------------+----------+--------------+--------+------------+------------------+------------------+-----------------+-----------------+------------------+---------+---------------+-------------+----------+-----------+-----------+-------------------+------------------+------------+-----------+-----------------+------------+--------------------+----------+----+--------------------+--------------------+--------------+--------+------------+--------------------+--------------+--------------------+---------+--------------------+----------------+--------------------+--------------------+--------------------+----------------+--------------------+
@@ -367,7 +367,7 @@ root
 
 
 ============================================================
- Comprehensive Profiling for Table: bronze.raw_propertyfinder 
+Comprehensive Profiling for Table: bronze.raw_propertyfinder
 ============================================================
 Total Rows: 39713
 Total Columns: 53
@@ -430,7 +430,7 @@ root
  |-- scraped_at: string (nullable = true)
 
 
---- Missing Values (Nulls / NaNs) ---
+--- Missing Values ---
 -RECORD 0--------------------
  listing_id          | 1     
  internal_id         | 1     
@@ -544,7 +544,7 @@ root
  scraped_at          | 4736  
 
 
---- Comprehensive Summary Statistics ---
+--- Summary Statistics ---
 +-------+--------------------+--------------------+--------+--------------------+--------------------+-------------+--------------------+-----------------+--------------------+-------------------+------------+--------------+--------------------+-----------+--------------------+--------------+------------+------------------+------------------+------------------+------------------+------------------+---------+---------+-------------+--------------------+------------------+--------------------+--------------------+----+---------------------+--------------------+--------------+------------------+----------+--------------------+---------------+------------------+--------------------+--------------------+--------------------+--------------------+--------------------+--------------------+--------------------+
 |summary|          listing_id|         internal_id|category|        listing_type|          detail_url|property_type|       offering_type|completion_status|               title|          price_egp|price_period|price_currency|       location_full|       city|                town|      district| subdistrict|               lat|               lon|          bedrooms|         bathrooms|        area_value|area_unit|furnished|listing_level|         listed_date|      images_count|           video_url|           reference|rera|          description|           amenities|payment_method|          agent_id|agent_name|         agent_email|agent_languages|         broker_id|         broker_name|        broker_email|        broker_phone|       contact_phone|    contact_whatsapp|       contact_email|          scraped_at|
 +-------+--------------------+--------------------+--------+--------------------+--------------------+-------------+--------------------+-----------------+--------------------+-------------------+------------+--------------+--------------------+-----------+--------------------+--------------+------------+------------------+------------------+------------------+------------------+------------------+---------+---------+-------------+--------------------+------------------+--------------------+--------------------+----+---------------------+--------------------+--------------+------------------+----------+--------------------+---------------+------------------+--------------------+--------------------+--------------------+--------------------+--------------------+--------------------+--------------------+
@@ -560,7 +560,7 @@ root
 
 
 ============================================================
- Comprehensive Profiling for Table: bronze.raw_usd_egp_monthly 
+Comprehensive Profiling for Table: bronze.raw_usd_egp_monthly
 ============================================================
 Total Rows: 70
 Total Columns: 2
@@ -572,7 +572,7 @@ root
  |-- usd_egp: double (nullable = true)
 
 
---- Missing Values (Nulls / NaNs) ---
+--- Missing Values ---
 -RECORD 0---------
  year_month | 0   
  usd_egp    | 0   
@@ -584,7 +584,7 @@ root
  usd_egp    | 70  
 
 
---- Comprehensive Summary Statistics ---
+--- Summary Statistics ---
 +-------+----------+------------------+
 |summary|year_month|           usd_egp|
 +-------+----------+------------------+
@@ -600,7 +600,7 @@ root
 
 
 ============================================================
- Comprehensive Profiling for Table: bronze.stg_listings 
+Comprehensive Profiling for Table: bronze.stg_listings
 ============================================================
 Total Rows: 140
 Total Columns: 54
@@ -664,7 +664,7 @@ root
  |-- _ingested_at: timestamp (nullable = true)
 
 
---- Missing Values (Nulls / NaNs) ---
+--- Missing Values ---
 -RECORD 0------------------
  listing_id          | 0   
  internal_id         | 0   
@@ -780,7 +780,7 @@ root
  _ingested_at        | 1   
 
 
---- Comprehensive Summary Statistics ---
+--- Summary Statistics ---
 +-------+--------------+-----------------+-----------+------------+--------------------+-------------+-------------+------------------+--------------------+--------------------+------------+--------------+--------------------+----------+--------------+--------+------------+------------------+------------------+-----------------+------------------+------------------+---------+---------------+-------------+----------+-----------+-----------+-------------------+------------------+------------+-----------+------------------+------------+--------------------+----------+----+--------------------+--------------------+--------------+--------+------------+--------------------+--------------+--------------------+---------+--------------------+----------------+--------------------+--------------------+--------------------+----------------+--------------------+
 |summary|    listing_id|      internal_id|   category|listing_type|          detail_url|property_type|offering_type| completion_status|               title|           price_egp|price_period|price_currency|       location_full|      city|          town|district| subdistrict|               lat|               lon|         bedrooms|         bathrooms|        area_value|area_unit|      furnished|listing_level|is_premium|is_verified|is_featured|is_new_construction|is_direct_from_dev|is_exclusive|listed_date|      images_count|has_view_360|           video_url| reference|rera|         description|           amenities|payment_method|agent_id|  agent_name|         agent_email|agent_is_super|     agent_languages|broker_id|         broker_name|    broker_email|        broker_phone|       contact_phone|    contact_whatsapp|   contact_email|          scraped_at|
 +-------+--------------+-----------------+-----------+------------+--------------------+-------------+-------------+------------------+--------------------+--------------------+------------+--------------+--------------------+----------+--------------+--------+------------+------------------+------------------+-----------------+------------------+------------------+---------+---------------+-------------+----------+-----------+-----------+-------------------+------------------+------------+-----------+------------------+------------+--------------------+----------+----+--------------------+--------------------+--------------+--------+------------+--------------------+--------------+--------------------+---------+--------------------+----------------+--------------------+--------------------+--------------------+----------------+--------------------+

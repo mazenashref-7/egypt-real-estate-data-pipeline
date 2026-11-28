@@ -2,6 +2,7 @@ listings.csv
 ivy/
 __pycache__/
 .env
+**/.env
 streaming_project/checkpoints/
 streaming_project/state/
 *.crc

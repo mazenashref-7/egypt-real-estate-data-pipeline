@@ -1,18 +1,14 @@
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, trim, when, current_timestamp
 from pyspark.sql.types import DoubleType, StringType
+from _common import postgres_connection
 
 spark = SparkSession.builder \
     .appName("05_CleanEgyptInflationMonthly") \
     .config("spark.jars.packages", "org.postgresql:postgresql:42.7.3") \
     .getOrCreate()
 
-db_url = "jdbc:postgresql://postgres:5432/realestate"
-db_properties = {
-    "user": "postgres",
-    "password": "postgres",
-    "driver": "org.postgresql.Driver"
-}
+db_url, db_properties = postgres_connection()
 
 df = spark.read.jdbc(db_url, "bronze.raw_egypt_inflation_monthly_2021_2026", properties=db_properties)
 initial_count = df.count()

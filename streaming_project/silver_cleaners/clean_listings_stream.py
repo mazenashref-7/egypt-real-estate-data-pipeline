@@ -1,11 +1,10 @@
-﻿import sys
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
-    col, lit, trim, initcap, lower, current_timestamp,
+    col, trim, initcap, lower, current_timestamp,
     regexp_replace, when, coalesce, to_timestamp, date_format,
-    max as spark_max
 )
 from pyspark.sql.types import DoubleType, IntegerType, BooleanType, StringType
+from _common import postgres_connection
 
 spark = SparkSession.builder \
     .appName("01_CleanListingsStream") \
@@ -13,12 +12,7 @@ spark = SparkSession.builder \
     .config("spark.sql.shuffle.partitions", "16") \
     .getOrCreate()
 
-db_url = "jdbc:postgresql://postgres:5432/realestate"
-db_properties = {
-    "user": "postgres",
-    "password": "postgres",
-    "driver": "org.postgresql.Driver"
-}
+db_url, db_properties = postgres_connection()
 
 BRONZE_TABLE = "bronze.raw_listings_stream"
 SILVER_TABLE = "silver.listings_stream"
@@ -34,33 +28,14 @@ BOOL_COLS = [
 ]
 INT_COLS = ["bedrooms", "bathrooms", "images_count"]
 
-# ---------------------------------------------------------------
-# Incremental logic: find the last _ingested_at already in silver
-# ---------------------------------------------------------------
-try:
-    last_ts = (spark.read.jdbc(db_url, SILVER_TABLE, properties=db_properties)
-               .agg(spark_max("_ingested_at")).collect()[0][0])
-except Exception:
-    last_ts = None  # silver table does not exist yet -> initial load
-
 df = spark.read.jdbc(db_url, BRONZE_TABLE, properties=db_properties)
-
-if last_ts is None:
-    write_mode = "overwrite"   # initial load
-    print("Mode: INITIAL load (full)")
-else:
-    write_mode = "append"      # incremental load
-    df = df.filter(col("_ingested_at") > lit(last_ts))
-    print(f"Mode: INCREMENTAL load (rows after {last_ts})")
-
 df = df.cache()
 initial_count = df.count()
 
 if initial_count == 0:
-    print("No new rows, nothing to do")
     df.unpersist()
     spark.stop()
-    sys.exit(0)
+    raise ValueError(f"{BRONZE_TABLE} is empty; refusing to replace {SILVER_TABLE}")
 
 # ---------------------------------------------------------------
 # Cleaning (unchanged)
@@ -149,9 +124,9 @@ df = df.withColumn("_silver_processed_at", current_timestamp()).cache()
 final_count = df.count()
 
 # ---------------------------------------------------------------
-# Write: overwrite on first run, append afterwards
+# Rebuild from the complete Bronze snapshot to avoid timestamp-watermark gaps.
 # ---------------------------------------------------------------
-df.write.jdbc(db_url, SILVER_TABLE, mode=write_mode, properties=db_properties)
+df.write.jdbc(db_url, SILVER_TABLE, mode="overwrite", properties=db_properties)
 df.unpersist()
 spark.stop()
-print(f"✅ Done {SILVER_TABLE} ({write_mode}): {initial_count} -> {final_count}")
+print(f"✅ Done {SILVER_TABLE} (full snapshot): {initial_count} -> {final_count}")
