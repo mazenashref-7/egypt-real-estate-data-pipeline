@@ -1,3 +1,4 @@
+import sys
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
     col, trim, initcap, lower, current_timestamp,
@@ -16,7 +17,7 @@ db_url, db_properties = postgres_connection()
 
 BRONZE_TABLE = "bronze.raw_listings_stream"
 SILVER_TABLE = "silver.listings_stream"
-
+INCREMENTAL = "--incremental" in sys.argv
 SKIP_INITCAP = [
     "url", "link", "image", "video", "description", "email",
     "id", "date", "month", "phone", "whatsapp", "reference", "code", "rera"
@@ -28,15 +29,29 @@ BOOL_COLS = [
 ]
 INT_COLS = ["bedrooms", "bathrooms", "images_count"]
 
-df = spark.read.jdbc(db_url, BRONZE_TABLE, properties=db_properties)
+if INCREMENTAL:
+    last_ts = spark.read.jdbc(
+        db_url,
+        f'(SELECT MAX("_ingested_at")::text AS v FROM {SILVER_TABLE}) q',
+        properties=db_properties,
+    ).collect()[0][0]
+    source = BRONZE_TABLE
+    if last_ts:
+        source = f"(SELECT * FROM {BRONZE_TABLE} WHERE \"_ingested_at\" > '{last_ts}') src"
+else:
+    source = BRONZE_TABLE
+
+df = spark.read.jdbc(db_url, source, properties=db_properties)
 df = df.cache()
 initial_count = df.count()
 
 if initial_count == 0:
     df.unpersist()
     spark.stop()
+    if INCREMENTAL:
+        print("No new rows; nothing to do")
+        sys.exit(0)
     raise ValueError(f"{BRONZE_TABLE} is empty; refusing to replace {SILVER_TABLE}")
-
 # ---------------------------------------------------------------
 # Cleaning (unchanged)
 # ---------------------------------------------------------------
@@ -50,7 +65,14 @@ for field in df.schema.fields:
         df = df.withColumn(c, when(col(c) == "", None).otherwise(col(c)))
         if not any(k in c.lower() for k in SKIP_INITCAP):
             df = df.withColumn(c, initcap(col(c)))
-
+if "offering_type" in df.columns:
+    ot = lower(trim(col("offering_type")))
+    df = df.withColumn(
+        "offering_type",
+        when(ot.isin("rs", "residential for sale"), "sale")
+        .when(ot.isin("rr", "residential for rent"), "rent")
+        .otherwise(None)
+    )
 for c in ["price_egp", "area_value", "lat", "lon"]:
     if c in df.columns:
         cleaned = regexp_replace(col(c).cast(StringType()), "[^0-9.-]", "")
@@ -124,9 +146,10 @@ df = df.withColumn("_silver_processed_at", current_timestamp()).cache()
 final_count = df.count()
 
 # ---------------------------------------------------------------
-# Rebuild from the complete Bronze snapshot to avoid timestamp-watermark gaps.
+# Batch: rebuild the whole table from Bronze. Incremental: append only new rows.
 # ---------------------------------------------------------------
-df.write.jdbc(db_url, SILVER_TABLE, mode="overwrite", properties=db_properties)
+df.write.jdbc(db_url, SILVER_TABLE, mode="append" if INCREMENTAL else "overwrite", properties=db_properties)
 df.unpersist()
 spark.stop()
-print(f"✅ Done {SILVER_TABLE} (full snapshot): {initial_count} -> {final_count}")
+mode = "incremental append" if INCREMENTAL else "full snapshot"
+print(f"✅ Done {SILVER_TABLE} ({mode}): {initial_count} -> {final_count}")

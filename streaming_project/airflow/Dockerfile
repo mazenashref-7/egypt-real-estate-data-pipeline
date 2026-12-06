@@ -12,7 +12,8 @@ ENV PATH="${JAVA_HOME}/bin:${PATH}"
 USER airflow
 RUN pip install --no-cache-dir \
     pyspark==3.5.1 \
-    psycopg2-binary==2.9.9
+    psycopg2-binary==2.9.9 \
+    yfinance
 RUN python -m venv /home/airflow/dbt_venv \
     && /home/airflow/dbt_venv/bin/pip install --no-cache-dir \
        "dbt-core==1.8.*" \

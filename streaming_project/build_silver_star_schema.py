@@ -1,3 +1,4 @@
+import sys
 from pyspark.sql import SparkSession, Window
 from pyspark.sql.functions import (
     col, lit, md5, concat_ws, coalesce, lower, trim, row_number,
@@ -11,7 +12,23 @@ spark = SparkSession.builder \
     .getOrCreate()
 
 db_url, db_properties = postgres_connection()
+INCREMENTAL = "--incremental" in sys.argv
 
+
+def run_sql(sql):
+    jvm = spark._jvm
+    loader = jvm.Thread.currentThread().getContextClassLoader()
+    driver = loader.loadClass("org.postgresql.Driver").newInstance()
+    props = jvm.java.util.Properties()
+    props.setProperty("user", db_properties["user"])
+    props.setProperty("password", db_properties["password"])
+    conn = driver.connect(db_url, props)
+    try:
+        st = conn.createStatement()
+        st.execute(sql)
+        st.close()
+    finally:
+        conn.close()
 
 def read(table, source):
     df = spark.read.jdbc(db_url, table, properties=db_properties).withColumn("source", lit(source))
@@ -79,8 +96,34 @@ write(property_df, "silver.property")
 write(broker, "silver.broker")
 write(agent, "silver.agent")
 write(listing_amenity, "silver.listing_amenity")
-write(listing, "silver.listing")
-
+if INCREMENTAL:
+    new_ids = spark.read.jdbc(
+        db_url,
+        """(
+            SELECT DISTINCT listing_id FROM silver.listings_stream
+            WHERE "_ingested_at" > (
+                SELECT COALESCE(MAX("_ingested_at"), '-infinity'::timestamp)
+                FROM silver.listing
+            )
+        ) n""",
+        properties=db_properties,
+    )
+    new_listing = listing.join(new_ids, "listing_id", "left_semi")
+    n_new = new_listing.count()
+    if n_new == 0:
+        print("No new listings; silver.listing unchanged")
+    else:
+        stg = new_listing.withColumn("_silver_processed_at", current_timestamp())
+        stg.write.jdbc(db_url, "silver.listing_stg", mode="overwrite", properties=db_properties)
+        cols = ", ".join(f'"{c}"' for c in stg.columns)
+        run_sql(
+            "DELETE FROM silver.listing WHERE listing_id IN "
+            "(SELECT listing_id FROM silver.listing_stg); "
+            f"INSERT INTO silver.listing ({cols}) SELECT {cols} FROM silver.listing_stg"
+        )
+        print(f"Upserted {n_new} listings")
+else:
+    write(listing, "silver.listing")
 df.unpersist()
 spark.stop()
 print("✅ Done star schema")

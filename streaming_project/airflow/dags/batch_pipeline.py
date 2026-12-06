@@ -79,14 +79,14 @@ default_args = {
 }
 
 with DAG(
-    dag_id="real_estate_silver_pipeline",
-    description="Clean Bronze sources, build Silver tables, and profile the results.",
+    dag_id="real_estate_batch_initial_load",
+    description="Full batch load: bronze CSVs -> silver -> gold. Run manually.",
     default_args=default_args,
     start_date=pendulum.datetime(2025, 1, 1, tz="Africa/Cairo"),
-    schedule="@daily",
+    schedule=None,
     catchup=False,
     max_active_runs=1,
-    tags=["real-estate", "silver", "spark"],
+    tags=["real-estate", "batch", "initial-load"],
 ) as dag:
     load_bronze = BashOperator(
         task_id="load_bronze",
@@ -96,7 +96,16 @@ with DAG(
         ),
         execution_timeout=timedelta(hours=2),
     )
-    previous_task = load_bronze
+    fetch_usd_recent = BashOperator(
+        task_id="fetch_usd_egp_recent",
+        bash_command=(
+            "set -euo pipefail\n"
+            "python /app/Scripts/fetch_usd_egp_incremental.py"
+        ),
+        execution_timeout=timedelta(minutes=10),
+    )
+    load_bronze >> fetch_usd_recent
+    previous_task = fetch_usd_recent
 
     for cleaner in CLEANERS:
         task = BashOperator(
@@ -139,7 +148,7 @@ with DAG(
     )
     dbt_run = BashOperator(
         task_id="dbt_run",
-        bash_command=f"set -euo pipefail\n{DBT} run {DBT_ARGS}",
+        bash_command=f"set -euo pipefail\n{DBT} run --full-refresh {DBT_ARGS}",
         execution_timeout=timedelta(hours=1),
     )
 

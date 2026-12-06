@@ -42,7 +42,20 @@ for field in df.schema.fields:
         df = df.withColumn(c, when(col(c) == "", None).otherwise(col(c)))
         if not any(k in c.lower() for k in SKIP_INITCAP):
             df = df.withColumn(c, initcap(col(c)))
-
+if "offering_type" in df.columns:
+    ot = lower(trim(col("offering_type")))
+    df = df.withColumn(
+        "offering_type",
+        when(ot.isin("rs", "residential for sale"), "sale")
+        .when(ot.isin("rr", "residential for rent"), "rent")
+        .otherwise(None)
+    )
+if "category" in df.columns:
+    cat = lower(trim(col("category")))
+    df = df.withColumn(
+        "category",
+        when(cat.isin("buy", "rent"), "Residential").otherwise(col("category"))
+    )
 for c in ["price_egp", "area_value", "lat", "lon"]:
     if c in df.columns:
         cleaned = regexp_replace(col(c).cast(StringType()), "[^0-9.-]", "")
