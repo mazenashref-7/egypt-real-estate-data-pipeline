@@ -1,4 +1,9 @@
 # Egypt Real Estate Data Pipeline
+## 🎥 Project Demo
+
+▶️ **[Watch Project Demo Video (Google Drive)](https://drive.google.com/file/d/1psdBYIZ8MpK5R2wXnJmHoivRqgdN6z3f/view?usp=drivesdk)**
+
+---
 
 The repository supports two separate execution paths:
 
