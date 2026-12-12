@@ -5,6 +5,10 @@ from pyspark.sql.functions import (
 )
 from pyspark.sql.types import DoubleType, IntegerType, BooleanType, StringType
 from _common import postgres_connection
+from rules import (
+    parse_number, null_small_area, normalize_city, map_offering_type,
+    map_price_period, drop_bad_rent,
+)
 
 spark = SparkSession.builder \
     .appName("02_CleanPropertyFinder") \
@@ -42,14 +46,10 @@ for field in df.schema.fields:
         df = df.withColumn(c, when(col(c) == "", None).otherwise(col(c)))
         if not any(k in c.lower() for k in SKIP_INITCAP):
             df = df.withColumn(c, initcap(col(c)))
+if "city" in df.columns:
+    df = df.withColumn("city", normalize_city(col("city")))
 if "offering_type" in df.columns:
-    ot = lower(trim(col("offering_type")))
-    df = df.withColumn(
-        "offering_type",
-        when(ot.isin("rs", "residential for sale"), "sale")
-        .when(ot.isin("rr", "residential for rent"), "rent")
-        .otherwise(None)
-    )
+    df = df.withColumn("offering_type", map_offering_type(col("offering_type")))
 if "category" in df.columns:
     cat = lower(trim(col("category")))
     df = df.withColumn(
@@ -58,9 +58,9 @@ if "category" in df.columns:
     )
 for c in ["price_egp", "area_value", "lat", "lon"]:
     if c in df.columns:
-        cleaned = regexp_replace(col(c).cast(StringType()), "[^0-9.-]", "")
-        df = df.withColumn(c, when(cleaned == "", None).otherwise(cleaned).cast(DoubleType()))
-
+        df = df.withColumn(c, parse_number(col(c)))
+if "area_value" in df.columns:
+    df = df.withColumn("area_value", null_small_area(col("area_value")))
 for c in INT_COLS:
     if c in df.columns:
         cleaned = regexp_replace(col(c).cast(StringType()), "[^0-9-]", "")
@@ -81,7 +81,8 @@ for c in ["price_currency", "price_period", "area_unit"]:
     if c in df.columns:
         df = df.withColumn(c, lower(trim(col(c).cast(StringType()))))
         df = df.withColumn(c, when(col(c) == "", None).otherwise(col(c)))
-
+if "price_period" in df.columns:
+    df = df.withColumn("price_period", map_price_period(col("price_period")))
 if "price_egp" in df.columns and "price_currency" in df.columns:
     df = df.withColumn(
         "price_currency",
@@ -98,7 +99,8 @@ ref_ts = coalesce(
     col("scraped_at") if "scraped_at" in df.columns else None
 )
 df = df.withColumn("listing_year_month", date_format(ref_ts, "yyyy-MM"))
-
+if {"offering_type", "price_period", "area_value", "price_egp"} <= set(df.columns):
+    df = drop_bad_rent(df)
 if "price_egp" in df.columns:
     df = df.filter(col("price_egp").isNotNull() & (col("price_egp") > 0))
 if "area_value" in df.columns:

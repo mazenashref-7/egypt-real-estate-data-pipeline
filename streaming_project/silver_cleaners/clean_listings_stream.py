@@ -6,6 +6,13 @@ from pyspark.sql.functions import (
 )
 from pyspark.sql.types import DoubleType, IntegerType, BooleanType, StringType
 from _common import postgres_connection
+from incremental_sql import watermark_sql, bronze_rows_after
+
+import os
+
+if os.getenv("STREAM_ENABLED", "true").lower() in ("0", "false", "no"):
+    print("STREAM_ENABLED=false: listings stream cleaner skipped")
+    sys.exit(0)
 
 spark = SparkSession.builder \
     .appName("01_CleanListingsStream") \
@@ -31,13 +38,9 @@ INT_COLS = ["bedrooms", "bathrooms", "images_count"]
 
 if INCREMENTAL:
     last_ts = spark.read.jdbc(
-        db_url,
-        f'(SELECT MAX("_ingested_at")::text AS v FROM {SILVER_TABLE}) q',
-        properties=db_properties,
+        db_url, watermark_sql(SILVER_TABLE), properties=db_properties
     ).collect()[0][0]
-    source = BRONZE_TABLE
-    if last_ts:
-        source = f"(SELECT * FROM {BRONZE_TABLE} WHERE \"_ingested_at\" > '{last_ts}') src"
+    source = bronze_rows_after(BRONZE_TABLE, last_ts)
 else:
     source = BRONZE_TABLE
 
@@ -65,6 +68,16 @@ for field in df.schema.fields:
         df = df.withColumn(c, when(col(c) == "", None).otherwise(col(c)))
         if not any(k in c.lower() for k in SKIP_INITCAP):
             df = df.withColumn(c, initcap(col(c)))
+if "city" in df.columns:
+    city_key = lower(trim(col("city")))
+    df = df.withColumn(
+        "city",
+        when(city_key == "south sainai", "South Sinai")
+        .when(city_key == "al daqahlya", "Dakahlia")
+        .when(city_key == "demyat", "Damietta")
+        .when(city_key.isin("north coast", "matrouh"), "Matruh")
+        .otherwise(col("city"))
+    )
 if "offering_type" in df.columns:
     ot = lower(trim(col("offering_type")))
     df = df.withColumn(

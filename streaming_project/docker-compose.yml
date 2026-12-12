@@ -139,6 +139,7 @@ services:
       PG_USER: ${PG_USER:-postgres}
       PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in the local .env file}
       PROFILE_MODE: postgres
+      STREAM_ENABLED: ${STREAM_ENABLED:-true}
       AIRFLOW__CORE__EXECUTOR: SequentialExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in the local .env file}@airflow-db:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"

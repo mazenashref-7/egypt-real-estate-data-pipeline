@@ -53,14 +53,20 @@ FABRIC_KEYS = {
     "gold_dim_month": "year_month",
 }
 
-POSTGRES_TABLES = (
-    "bronze.raw_egypt_inflation_monthly_2021_2026",
-    "bronze.raw_egypt_locations",
-    "bronze.raw_egypt_real_estate_listings",
-    "bronze.raw_listings_stream",
-    "bronze.raw_propertyfinder",
-    "bronze.raw_usd_egp_monthly",
-    "bronze.stg_listings",
+STREAM_TABLES = ("bronze.raw_listings_stream", "bronze.stg_listings")
+STREAM_ENABLED = os.getenv("STREAM_ENABLED", "true").lower() not in ("0", "false", "no")
+POSTGRES_TABLES = tuple(
+    t
+    for t in (
+        "bronze.raw_egypt_inflation_monthly_2021_2026",
+        "bronze.raw_egypt_locations",
+        "bronze.raw_egypt_real_estate_listings",
+        "bronze.raw_listings_stream",
+        "bronze.raw_propertyfinder",
+        "bronze.raw_usd_egp_monthly",
+        "bronze.stg_listings",
+    )
+    if STREAM_ENABLED or t not in STREAM_TABLES
 )
 
 

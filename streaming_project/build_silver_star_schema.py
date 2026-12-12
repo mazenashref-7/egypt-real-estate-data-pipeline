@@ -1,10 +1,13 @@
+import os
 import sys
 from pyspark.sql import SparkSession, Window
 from pyspark.sql.functions import (
-    col, lit, md5, concat_ws, coalesce, lower, trim, row_number,
+    col, lit, md5, concat_ws, coalesce, lower, trim, row_number,when,
     split, explode, regexp_replace, to_timestamp, current_timestamp,date_format
 )
 from silver_cleaners._common import postgres_connection
+from silver_cleaners.rules import latest_per_listing, collapse_reposts, hash_key
+from silver_cleaners.incremental_sql import NEW_LISTING_IDS_SQL, upsert_listing_sql
 
 spark = SparkSession.builder \
     .appName("07_BuildSilverStarSchema") \
@@ -13,6 +16,7 @@ spark = SparkSession.builder \
 
 db_url, db_properties = postgres_connection()
 INCREMENTAL = "--incremental" in sys.argv
+STREAM_ENABLED = os.getenv("STREAM_ENABLED", "true").lower() not in ("0", "false", "no")
 
 
 def run_sql(sql):
@@ -46,8 +50,9 @@ def n(c):
     return coalesce(lower(trim(col(c))), lit("~"))
 
 
-df = read("silver.propertyfinder_listings", "propertyfinder") \
-    .unionByName(read("silver.listings_stream", "listings_stream"), allowMissingColumns=True)
+df = read("silver.propertyfinder_listings", "propertyfinder")
+if STREAM_ENABLED:
+    df = df.unionByName(read("silver.listings_stream", "listings_stream"), allowMissingColumns=True)
 if "completion_stats" in df.columns:
     if "completion_status" in df.columns:
         df = df.withColumn(
@@ -59,11 +64,10 @@ if "completion_stats" in df.columns:
 for c in ["agent_id", "broker_id"]:
     df = df.withColumn(c, regexp_replace(col(c).cast("string"), r"\.0$", ""))
 
-w = Window.partitionBy("listing_id").orderBy(col("scraped_at").desc_nulls_last())
-df = df.withColumn("rn", row_number().over(w)).filter(col("rn") == 1).drop("rn")
-
-df = df.withColumn("location_id", md5(concat_ws("|", n("city"), n("town"), n("district"), n("subdistrict")))) \
-       .withColumn("property_id", md5(concat_ws("|", n("category"), n("property_type"), n("offering_type")))) \
+df = latest_per_listing(df)
+df = collapse_reposts(df)
+df = df.withColumn("location_id", hash_key("city", "town", "district", "subdistrict")) \
+       .withColumn("property_id", hash_key("category", "property_type", "offering_type")) \
        .cache()
 
 location = df.select("location_id", "city", "town", "district", "subdistrict", "lat", "lon") \
@@ -96,18 +100,10 @@ write(property_df, "silver.property")
 write(broker, "silver.broker")
 write(agent, "silver.agent")
 write(listing_amenity, "silver.listing_amenity")
-if INCREMENTAL:
-    new_ids = spark.read.jdbc(
-        db_url,
-        """(
-            SELECT DISTINCT listing_id FROM silver.listings_stream
-            WHERE "_ingested_at" > (
-                SELECT COALESCE(MAX("_ingested_at"), '-infinity'::timestamp)
-                FROM silver.listing
-            )
-        ) n""",
-        properties=db_properties,
-    )
+if INCREMENTAL and not STREAM_ENABLED:
+    print("STREAM_ENABLED=false: no stream listings to upsert; silver.listing unchanged")
+elif INCREMENTAL:
+    new_ids = spark.read.jdbc(db_url, NEW_LISTING_IDS_SQL, properties=db_properties)
     new_listing = listing.join(new_ids, "listing_id", "left_semi")
     n_new = new_listing.count()
     if n_new == 0:
@@ -115,12 +111,7 @@ if INCREMENTAL:
     else:
         stg = new_listing.withColumn("_silver_processed_at", current_timestamp())
         stg.write.jdbc(db_url, "silver.listing_stg", mode="overwrite", properties=db_properties)
-        cols = ", ".join(f'"{c}"' for c in stg.columns)
-        run_sql(
-            "DELETE FROM silver.listing WHERE listing_id IN "
-            "(SELECT listing_id FROM silver.listing_stg); "
-            f"INSERT INTO silver.listing ({cols}) SELECT {cols} FROM silver.listing_stg"
-        )
+        run_sql(upsert_listing_sql(stg.columns))
         print(f"Upserted {n_new} listings")
 else:
     write(listing, "silver.listing")
